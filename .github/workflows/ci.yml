@@ -1,0 +1,55 @@
+name: Titan CI
+
+on:
+  push:
+    branches: [main, "1-start-here*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.9
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+
+      - name: Install dependencies (no PyObjC in CI)
+        run: |
+          pip install requests Pillow mss pydantic pytest
+
+      - name: Run tests
+        run: python3 -m pytest tests/ -v --tb=short
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.9
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+
+      - name: Check syntax
+        run: |
+          python3 -m py_compile src/titan/resilience.py
+          python3 -m py_compile src/titan/memory.py
+          python3 -m py_compile src/titan/orchestrator.py
+          echo "All modules parse cleanly"
+
+  landing-page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate HTML
+        run: |
+          # Check index.html exists and is non-empty
+          test -s index.html && echo "index.html OK"
+          # Check no external dependencies
+          ! grep -q 'cdn\.' index.html && echo "No CDN deps"
+          ! grep -q 'googleapis' index.html && echo "No Google deps"

@@ -1,421 +1,1497 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#ffffff" />
-    <meta
-      name="description"
-      content="A tiny train dispatcher. Click anywhere to send a train chugging across the screen."
-    />
-    <meta property="og:title" content="welcome to conductor" />
-    <meta property="og:description" content="Click anywhere to dispatch a train." />
-    <meta property="og:type" content="website" />
-    <link rel="icon" type="image/png" href="./public/favicon.png" />
-    <title>welcome to conductor</title>
-    <style>
-      :root {
-        color-scheme: light;
-        --ink: #151515;
-        --muted: #7a7a7a;
-        --faint: #d9d9d9;
-        --paper: #fbfbfa;
-        --panel: rgba(255, 255, 255, 0.72);
-        --accent: #111;
-      }
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <meta name="description" content="TITAN — A fully local macOS agent that reads your screen, plans actions, and executes them — without touching the cloud." />
+  <meta property="og:title" content="TITAN — Your Mac. On Autopilot." />
+  <meta property="og:description" content="A fully local macOS AI agent powered by Ollama, Qwen3, and the Accessibility API." />
+  <meta property="og:type" content="website" />
+  <title>TITAN — Your Mac. On Autopilot.</title>
+  <style>
+    /* ============================================================
+       CSS CUSTOM PROPERTIES + THEME
+    ============================================================ */
+    :root {
+      /* Dark theme (default) */
+      --bg:            #0a0a0f;
+      --bg-card:       #111118;
+      --bg-terminal:   #050508;
+      --bg-nav:        rgba(10, 10, 15, 0.85);
+      --fg:            #f0f0f5;
+      --fg-muted:      #888899;
+      --fg-subtle:     #44445a;
+      --accent:        #7c5cfc;
+      --accent-glow:   rgba(124, 92, 252, 0.35);
+      --accent-hover:  #9b80ff;
+      --border:        rgba(124, 92, 252, 0.18);
+      --border-subtle: rgba(255, 255, 255, 0.07);
+      --term-green:    #00ff88;
+      --term-dim:      #00cc66;
+      --term-comment:  #666688;
+      --term-flag:     #b388ff;
+      --term-prompt:   #7c5cfc;
+      --shadow-card:   0 2px 24px rgba(0,0,0,0.45);
+      --shadow-glow:   0 0 28px rgba(124, 92, 252, 0.25);
+    }
 
-      * {
-        box-sizing: border-box;
-      }
+    html[data-theme="light"] {
+      --bg:            #f5f5fa;
+      --bg-card:       #ffffff;
+      --bg-terminal:   #1a1a28;
+      --bg-nav:        rgba(245, 245, 250, 0.9);
+      --fg:            #0f0f1a;
+      --fg-muted:      #555566;
+      --fg-subtle:     #aaaabc;
+      --accent:        #6644dd;
+      --accent-glow:   rgba(102, 68, 221, 0.25);
+      --accent-hover:  #7c5cfc;
+      --border:        rgba(102, 68, 221, 0.22);
+      --border-subtle: rgba(0, 0, 0, 0.09);
+      --term-green:    #00cc66;
+      --term-dim:      #009944;
+      --term-comment:  #888899;
+      --term-flag:     #9966ee;
+      --term-prompt:   #6644dd;
+      --shadow-card:   0 2px 24px rgba(0,0,0,0.10);
+      --shadow-glow:   0 0 28px rgba(102, 68, 221, 0.18);
+    }
 
-      html,
-      body {
-        min-height: 100%;
-      }
+    /* ============================================================
+       RESET + BASE
+    ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-      body {
-        margin: 0;
-        overflow: hidden;
-        background: var(--paper);
-        color: var(--ink);
-        font-family:
-          ui-sans-serif,
-          -apple-system,
-          BlinkMacSystemFont,
-          "SF Pro Text",
-          "Helvetica Neue",
-          Helvetica,
-          Arial,
-          sans-serif;
-        font-feature-settings: "kern";
-      }
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
 
-      main {
-        position: relative;
-        display: block;
-        width: 100vw;
-        min-height: 100svh;
-        overflow: hidden;
-        cursor: pointer;
-        user-select: none;
-        -webkit-tap-highlight-color: transparent;
-      }
+    body {
+      font-family: "Cascadia Code", "Fira Code", "JetBrains Mono", "Courier New", monospace;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
 
-      .hero {
-        position: absolute;
-        inset: 0;
-        display: grid;
-        place-items: center;
-        gap: 18px;
-        padding: 32px;
-        text-align: center;
-        transition: opacity 600ms ease;
-        pointer-events: none;
-      }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+      transition: color 0.2s ease;
+    }
+    a:hover { color: var(--accent-hover); }
 
-      .hero.dispatched {
-        opacity: 0;
-      }
+    ::selection {
+      background: var(--accent);
+      color: #fff;
+    }
 
+    /* ============================================================
+       UTILITY
+    ============================================================ */
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    .fade-in {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.65s ease, transform 0.65s ease;
+    }
+    .fade-in.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ============================================================
+       NAV
+    ============================================================ */
+    nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: var(--bg-nav);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-subtle);
+      transition: background 0.3s ease, border-color 0.3s ease;
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 58px;
+      gap: 16px;
+    }
+
+    .nav-logo {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--fg);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-logo .logo-bracket {
+      color: var(--accent);
+      font-weight: 400;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-size: 0.82rem;
+      letter-spacing: 0.08em;
+      color: var(--fg-muted);
+      transition: color 0.2s ease;
+    }
+    .nav-links a:hover { color: var(--fg); }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* Theme toggle */
+    .theme-toggle {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px;
+      color: var(--fg-muted);
+      font-family: inherit;
+      font-size: 0.75rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+      white-space: nowrap;
+    }
+    .theme-toggle:hover {
+      border-color: var(--accent);
+      color: var(--fg);
+      background: var(--accent-glow);
+    }
+
+    .theme-toggle .icon { font-size: 0.85rem; }
+
+    /* Mobile hamburger */
+    .nav-mobile-btn {
+      display: none;
+      background: none;
+      border: none;
+      color: var(--fg);
+      cursor: pointer;
+      padding: 4px;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .nav-mobile-btn span {
+      display: block;
+      width: 22px;
+      height: 2px;
+      background: currentColor;
+      border-radius: 2px;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    /* ============================================================
+       HERO
+    ============================================================ */
+    #hero {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      padding: 100px 0 80px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #hero::before {
+      content: "";
+      position: absolute;
+      top: -180px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 700px;
+      height: 700px;
+      background: radial-gradient(circle, rgba(124, 92, 252, 0.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-inner {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 64px;
+      align-items: center;
+    }
+
+    .hero-text {}
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(124, 92, 252, 0.12);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 14px;
+      font-size: 0.73rem;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      margin-bottom: 24px;
+      text-transform: uppercase;
+    }
+    .hero-badge::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--term-green);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.7); }
+    }
+
+    .hero-title {
+      font-size: clamp(2.4rem, 5vw, 3.8rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: var(--fg);
+      margin-bottom: 20px;
+    }
+
+    .hero-title .accent { color: var(--accent); }
+
+    .hero-sub {
+      font-size: clamp(0.9rem, 2vw, 1.05rem);
+      color: var(--fg-muted);
+      margin-bottom: 40px;
+      line-height: 1.75;
+      max-width: 460px;
+    }
+
+    .hero-cta-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 26px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      box-shadow: 0 0 20px var(--accent-glow);
+      transform: translateY(-1px);
+      color: #fff;
+    }
+    .btn-primary:active { transform: translateY(0); }
+
+    .hero-req {
+      font-size: 0.75rem;
+      color: var(--fg-subtle);
+      letter-spacing: 0.04em;
+    }
+
+    /* ============================================================
+       TERMINAL WIDGET
+    ============================================================ */
+    .terminal {
+      background: var(--bg-terminal);
+      border: 1px solid rgba(0, 255, 136, 0.15);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: var(--shadow-card), 0 0 40px rgba(0, 255, 136, 0.05);
+      font-size: 0.82rem;
+      position: relative;
+    }
+
+    .terminal-titlebar {
+      background: rgba(255,255,255,0.04);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .terminal-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+    .terminal-dot.red   { background: #ff5f57; }
+    .terminal-dot.yellow{ background: #febc2e; }
+    .terminal-dot.green { background: #28c840; }
+
+    .terminal-title {
+      margin-left: 8px;
+      font-size: 0.72rem;
+      color: rgba(255,255,255,0.3);
+      letter-spacing: 0.06em;
+    }
+
+    .terminal-body {
+      padding: 20px;
+      min-height: 280px;
+      position: relative;
+    }
+
+    .term-line {
+      display: block;
+      margin-bottom: 6px;
+      line-height: 1.55;
+    }
+
+    .term-prompt {
+      color: var(--term-prompt);
+      user-select: none;
+    }
+    .term-user  { color: var(--term-green); }
+    .term-out   { color: rgba(255,255,255,0.55); }
+    .term-step  { color: var(--term-green); }
+    .term-step-dim { color: var(--term-dim); }
+    .term-info  { color: rgba(255,255,255,0.35); }
+    .term-ok    { color: var(--term-green); font-weight: 600; }
+    .term-label { color: var(--accent-hover); }
+
+    #term-cursor {
+      display: inline-block;
+      width: 8px;
+      height: 1.1em;
+      background: var(--term-green);
+      vertical-align: text-bottom;
+      animation: blink 1.1s step-end infinite;
+      border-radius: 1px;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    /* ============================================================
+       STATS BAR
+    ============================================================ */
+    #stats {
+      padding: 20px 0;
+      border-top: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .stats-inner {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0;
+    }
+
+    .stat-item {
+      text-align: center;
+      padding: 28px 24px;
+      position: relative;
+    }
+
+    .stat-item + .stat-item::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 20%;
+      height: 60%;
+      width: 1px;
+      background: var(--border-subtle);
+    }
+
+    .stat-value {
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      letter-spacing: 0.1em;
+      color: var(--fg-muted);
+      text-transform: uppercase;
+    }
+
+    /* ============================================================
+       HOW IT WORKS
+    ============================================================ */
+    section {
+      padding: 100px 0;
+    }
+
+    .section-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+      font-weight: 700;
+      color: var(--fg);
+      margin-bottom: 16px;
+      letter-spacing: -0.01em;
+    }
+
+    .section-sub {
+      font-size: 0.95rem;
+      color: var(--fg-muted);
+      max-width: 520px;
+      margin-bottom: 60px;
+      line-height: 1.75;
+    }
+
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      position: relative;
+    }
+
+    .steps-grid::before {
+      content: "";
+      position: absolute;
+      top: 48px;
+      left: calc(16.66% + 24px);
+      right: calc(16.66% + 24px);
+      height: 1px;
+      background: linear-gradient(90deg, var(--accent), transparent 50%, var(--accent));
+      opacity: 0.25;
+    }
+
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 32px 28px;
+      text-align: center;
+      position: relative;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+    }
+    .step-card:hover {
+      border-color: var(--border);
+      box-shadow: var(--shadow-glow);
+      transform: translateY(-4px);
+    }
+
+    .step-number {
+      font-size: 0.68rem;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    .step-icon {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(124, 92, 252, 0.1);
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .step-icon svg {
+      width: 28px;
+      height: 28px;
+      stroke: var(--accent);
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .step-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--fg);
+      margin-bottom: 10px;
+    }
+
+    .step-desc {
+      font-size: 0.82rem;
+      color: var(--fg-muted);
+      line-height: 1.7;
+    }
+
+    /* ============================================================
+       FEATURES GRID
+    ============================================================ */
+    #features {
+      background: rgba(0,0,0,0.15);
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .feature-tile {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 28px 24px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+      cursor: default;
+    }
+    .feature-tile:hover {
+      border-color: var(--border);
+      box-shadow: var(--shadow-glow);
+      transform: translateY(-3px);
+    }
+
+    .feature-icon {
+      width: 42px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(124, 92, 252, 0.1);
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+    .feature-icon svg {
+      width: 22px;
+      height: 22px;
+      stroke: var(--accent);
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .feature-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--fg);
+      margin-bottom: 8px;
+    }
+
+    .feature-desc {
+      font-size: 0.78rem;
+      color: var(--fg-muted);
+      line-height: 1.65;
+    }
+
+    /* ============================================================
+       PRIVACY BLOCK
+    ============================================================ */
+    #privacy {
+      background: transparent;
+    }
+
+    .privacy-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 64px 48px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .privacy-card::before {
+      content: "";
+      position: absolute;
+      bottom: -80px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 400px;
+      height: 400px;
+      background: radial-gradient(circle, rgba(124,92,252,0.08) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    .privacy-headline {
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 800;
+      color: var(--fg);
+      margin-bottom: 12px;
+      letter-spacing: -0.01em;
+    }
+
+    .privacy-headline span { color: var(--accent); }
+
+    .privacy-sub {
+      font-size: 0.9rem;
+      color: var(--fg-muted);
+      margin-bottom: 40px;
+    }
+
+    .privacy-list {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px 24px;
+      list-style: none;
+    }
+
+    .privacy-list li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--fg-muted);
+    }
+
+    .privacy-list li::before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--term-green);
+    }
+
+    /* ============================================================
+       INSTALL SECTION
+    ============================================================ */
+    #install {}
+
+    .install-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .install-block {
+      background: var(--bg-terminal);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .install-block-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .install-block-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      color: rgba(255,255,255,0.3);
+      text-transform: uppercase;
+    }
+
+    .copy-btn {
+      background: none;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 5px;
+      color: rgba(255,255,255,0.4);
+      font-family: inherit;
+      font-size: 0.7rem;
+      padding: 3px 10px;
+      cursor: pointer;
+      letter-spacing: 0.06em;
+      transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+    }
+    .copy-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-glow);
+    }
+    .copy-btn.copied {
+      border-color: var(--term-green);
+      color: var(--term-green);
+    }
+
+    .install-code {
+      padding: 20px 20px;
+      margin: 0;
+      font-family: inherit;
+      font-size: 0.82rem;
+      line-height: 1.7;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Syntax highlight spans */
+    .c  { color: var(--term-comment); }   /* comment */
+    .kw { color: #fff; }                  /* command keyword */
+    .fl { color: var(--term-flag); }      /* flag/option */
+    .op { color: var(--term-green); }     /* operator / && */
+    .st { color: #ffd580; }              /* string */
+
+    /* ============================================================
+       FOOTER
+    ============================================================ */
+    footer {
+      border-top: 1px solid var(--border-subtle);
+      padding: 40px 0;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .footer-logo {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--fg);
+    }
+    .footer-logo span { color: var(--accent); }
+
+    .footer-copy {
+      font-size: 0.75rem;
+      color: var(--fg-subtle);
+      line-height: 1.6;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 20px;
+      list-style: none;
+    }
+
+    .footer-links a {
+      font-size: 0.75rem;
+      color: var(--fg-subtle);
+      transition: color 0.2s ease;
+    }
+    .footer-links a:hover { color: var(--fg-muted); }
+
+    /* ============================================================
+       RESPONSIVE
+    ============================================================ */
+    @media (max-width: 900px) {
       .hero-inner {
-        display: grid;
-        gap: 18px;
-        place-items: center;
+        grid-template-columns: 1fr;
+        gap: 48px;
       }
-
-      .train-emoji {
-        display: inline-block;
-        font-size: clamp(56px, 10vw, 96px);
-        line-height: 1;
-        transform-origin: 50% 60%;
-        pointer-events: auto;
+      .steps-grid {
+        grid-template-columns: 1fr;
       }
-
-      .train-emoji:hover {
-        animation: wiggle 600ms ease-in-out;
+      .steps-grid::before { display: none; }
+      .features-grid {
+        grid-template-columns: repeat(2, 1fr);
       }
+    }
 
-      .tagline {
-        max-width: 28ch;
-        color: var(--muted);
-        font-size: 14px;
-        font-weight: 450;
-        letter-spacing: 0;
-        line-height: 1.5;
-      }
+    @media (max-width: 640px) {
+      .nav-links { display: none; }
+      .nav-mobile-btn { display: flex; }
 
-      .train {
+      .nav-links.open {
+        display: flex;
+        flex-direction: column;
         position: fixed;
+        top: 58px;
         left: 0;
-        z-index: 1;
-        font-size: clamp(38px, 6vw, 56px);
-        line-height: 1;
-        pointer-events: none;
-        animation-fill-mode: forwards;
-        animation-timing-function: linear;
-        will-change: transform;
-      }
-
-      .train.ltr {
-        animation-name: train-ltr;
-      }
-
-      .train.rtl {
-        animation-name: train-rtl;
-      }
-
-      .steam {
-        position: fixed;
-        z-index: 0;
-        color: #c9c9c7;
-        font-size: 18px;
-        pointer-events: none;
-        animation: puff 1400ms ease-out forwards;
-        will-change: transform, opacity;
-      }
-
-      .mute-toggle {
-        position: fixed;
-        top: 16px;
-        right: 16px;
-        z-index: 10;
-        display: inline-flex;
-        width: 38px;
-        height: 38px;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid var(--faint);
-        border-radius: 999px;
-        background: var(--panel);
-        color: var(--ink);
-        cursor: pointer;
-        font-size: 16px;
+        right: 0;
+        background: var(--bg-nav);
         backdrop-filter: blur(14px);
-        transition:
-          border-color 150ms ease,
-          background 150ms ease,
-          transform 150ms ease;
+        border-bottom: 1px solid var(--border-subtle);
+        padding: 20px 24px;
+        gap: 20px;
       }
 
-      .mute-toggle:hover {
-        background: #fff;
-        border-color: #b8b8b8;
-        transform: translateY(-1px);
+      .stats-inner {
+        grid-template-columns: 1fr;
+      }
+      .stat-item + .stat-item::before { display: none; }
+      .stat-item {
+        padding: 20px 24px;
+        border-top: 1px solid var(--border-subtle);
       }
 
-      .mute-toggle:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 3px;
+      .features-grid {
+        grid-template-columns: 1fr;
       }
 
-      .counter {
-        position: fixed;
-        bottom: 16px;
-        left: 16px;
-        z-index: 10;
-        color: var(--muted);
-        font-size: 13px;
-        font-weight: 450;
-        letter-spacing: 0;
-        pointer-events: none;
+      .privacy-card {
+        padding: 40px 24px;
       }
 
-      @keyframes wiggle {
-        0%,
-        100% {
-          transform: rotate(0);
-        }
-
-        25% {
-          transform: translateY(-4px) rotate(-6deg);
-        }
-
-        75% {
-          transform: translateY(-4px) rotate(6deg);
-        }
+      .footer-inner {
+        flex-direction: column;
+        align-items: flex-start;
       }
 
-      @keyframes train-ltr {
-        from {
-          transform: translateX(-15vw) scaleX(-1);
-        }
+      section { padding: 72px 0; }
+    }
 
-        to {
-          transform: translateX(115vw) scaleX(-1);
-        }
-      }
+    @media (max-width: 480px) {
+      .hero-cta-row { flex-direction: column; align-items: flex-start; }
+    }
 
-      @keyframes train-rtl {
-        from {
-          transform: translateX(115vw);
-        }
+    /* Scroll-progress top bar */
+    #scroll-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2px;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--term-green));
+      z-index: 200;
+      transition: width 0.1s linear;
+    }
+  </style>
+</head>
+<body>
 
-        to {
-          transform: translateX(-15vw);
-        }
-      }
+<div id="scroll-bar"></div>
 
-      @keyframes puff {
-        0% {
-          opacity: 0.7;
-          transform: translate(0, 0) scale(0.8);
-        }
+<!-- ================================================================
+     NAV
+================================================================ -->
+<nav id="main-nav">
+  <div class="container nav-inner">
+    <a href="#hero" class="nav-logo">
+      <span class="logo-bracket">[</span>TITAN<span class="logo-bracket">]</span>
+    </a>
 
-        100% {
-          opacity: 0;
-          transform: translate(0, -40px) scale(1.4);
-        }
-      }
+    <ul class="nav-links" id="nav-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#how-it-works">How It Works</a></li>
+      <li><a href="#install">Install</a></li>
+    </ul>
 
-      @media (prefers-reduced-motion: reduce) {
-        .hero,
-        .train-emoji:hover {
-          animation: none;
-          transition: none;
-        }
+    <div class="nav-right">
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark/light mode">
+        <span class="icon" id="theme-icon">&#9790;</span>
+        <span id="theme-label">Light</span>
+      </button>
+      <button class="nav-mobile-btn" id="nav-mobile-btn" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+</nav>
 
-        .steam {
-          display: none;
-        }
 
-        .train.ltr,
-        .train.rtl {
-          left: 50%;
-          animation: fade-blip 1500ms ease both !important;
-        }
+<!-- ================================================================
+     HERO
+================================================================ -->
+<section id="hero">
+  <div class="container">
+    <div class="hero-inner">
 
-        @keyframes fade-blip {
-          0% {
-            opacity: 0;
-            transform: translateX(-50%) scale(0.85);
-          }
-
-          20%,
-          80% {
-            opacity: 1;
-            transform: translateX(-50%) scale(1);
-          }
-
-          100% {
-            opacity: 0;
-            transform: translateX(-50%) scale(1);
-          }
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <main id="dispatcher">
-      <div class="hero" id="hero">
-        <div class="hero-inner">
-          <span class="train-emoji" role="img" aria-label="train">🚂</span>
-          <span class="tagline">Click anywhere to dispatch a train.</span>
+      <div class="hero-text fade-in">
+        <div class="hero-badge">macOS AI Agent &mdash; fully local</div>
+        <h1 class="hero-title">Your Mac.<br><span class="accent">On Autopilot.</span></h1>
+        <p class="hero-sub">A fully local macOS agent that reads your screen, plans actions, and executes them &mdash; without touching the cloud.</p>
+        <div class="hero-cta-row">
+          <a href="#install" class="btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 17 12 21 16 17"/><line x1="12" y1="21" x2="12" y2="3"/></svg>
+            Install TITAN
+          </a>
+          <span class="hero-req">macOS 13+ &bull; M1 / M2 / M3 / M4 recommended</span>
         </div>
       </div>
 
-      <button
-        class="mute-toggle"
-        id="mute"
-        type="button"
-        aria-label="Mute"
-        aria-pressed="false"
-      >
-        🔊
-      </button>
+      <div class="fade-in" style="transition-delay: 0.15s;">
+        <div class="terminal" role="region" aria-label="TITAN demo terminal">
+          <div class="terminal-titlebar">
+            <span class="terminal-dot red"></span>
+            <span class="terminal-dot yellow"></span>
+            <span class="terminal-dot green"></span>
+            <span class="terminal-title">titan &mdash; zsh</span>
+          </div>
+          <div class="terminal-body" id="terminal-body">
+            <!-- JS fills this in -->
+          </div>
+        </div>
+      </div>
 
-      <div class="counter" id="counter" aria-live="polite">0 trains dispatched</div>
-    </main>
+    </div>
+  </div>
+</section>
 
-    <script>
-      const TRAIN_EMOJIS = ["🚂", "🚃", "🚅", "🚋", "🚄"];
-      const PUFF_CHARS = ["·", "°", "・", "∘"];
-      const LANE_COUNT = 5;
-      const DISPATCH_THROTTLE_MS = 120;
-      const PUFF_COUNT = 4;
-      const MIN_DURATION_MS = 4500;
-      const MAX_DURATION_MS = 7500;
 
-      const dispatcher = document.querySelector("#dispatcher");
-      const hero = document.querySelector("#hero");
-      const muteButton = document.querySelector("#mute");
-      const counter = document.querySelector("#counter");
-      const choo = new Audio("./public/choo-choo.mp3");
-      choo.preload = "auto";
+<!-- ================================================================
+     STATS BAR
+================================================================ -->
+<div id="stats">
+  <div class="container">
+    <div class="stats-inner">
+      <div class="stat-item fade-in">
+        <div class="stat-value">92&ndash;96%</div>
+        <div class="stat-label">Success Rate</div>
+      </div>
+      <div class="stat-item fade-in" style="transition-delay:0.1s;">
+        <div class="stat-value">&lt;100ms</div>
+        <div class="stat-label">Cached Actions</div>
+      </div>
+      <div class="stat-item fade-in" style="transition-delay:0.2s;">
+        <div class="stat-value">$0</div>
+        <div class="stat-label">API Cost</div>
+      </div>
+    </div>
+  </div>
+</div>
 
-      let count = 0;
-      let nextId = 1;
-      let lastDispatch = 0;
-      let lastLane = -1;
-      let lastDirection = "rtl";
-      let muted = localStorage.getItem("wtc:muted") === "1";
 
-      function pick(items) {
-        return items[Math.floor(Math.random() * items.length)];
+<!-- ================================================================
+     HOW IT WORKS
+================================================================ -->
+<section id="how-it-works">
+  <div class="container">
+    <div class="fade-in">
+      <div class="section-label">// how_it_works</div>
+      <h2 class="section-title">Three steps. Zero cloud.</h2>
+      <p class="section-sub">TITAN runs the entire pipeline on-device. Every model inference, every memory lookup, every action stays on your Mac.</p>
+    </div>
+
+    <div class="steps-grid">
+
+      <div class="step-card fade-in" style="transition-delay:0.05s;">
+        <div class="step-number">// 01</div>
+        <div class="step-icon">
+          <!-- Microphone icon -->
+          <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+        </div>
+        <div class="step-title">Speak</div>
+        <p class="step-desc">Give a natural-language command. A PyQt6 spotlight overlay captures your intent instantly, no GUI navigation required.</p>
+      </div>
+
+      <div class="step-card fade-in" style="transition-delay:0.12s;">
+        <div class="step-number">// 02</div>
+        <div class="step-icon">
+          <!-- Brain/plan icon -->
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg>
+        </div>
+        <div class="step-title">Plan</div>
+        <p class="step-desc">Qwen3 reasons through each step locally via Ollama. Subtasks are broken down with circuit-breaker protection and cached for speed.</p>
+      </div>
+
+      <div class="step-card fade-in" style="transition-delay:0.19s;">
+        <div class="step-number">// 03</div>
+        <div class="step-icon">
+          <!-- Lightning/execute icon -->
+          <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
+        <div class="step-title">Execute</div>
+        <p class="step-desc">TITAN drives your Mac via the AX Accessibility API and Safari automation. Qwen2.5-VL validates every action with vision before moving on.</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+
+<!-- ================================================================
+     FEATURES
+================================================================ -->
+<section id="features">
+  <div class="container">
+    <div class="fade-in">
+      <div class="section-label">// features</div>
+      <h2 class="section-title">Built for reliability.</h2>
+      <p class="section-sub">Production-grade patterns applied to local AI automation.</p>
+    </div>
+
+    <div class="features-grid">
+
+      <div class="feature-tile fade-in" style="transition-delay:0.05s;">
+        <div class="feature-icon">
+          <!-- Lock icon -->
+          <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <div class="feature-title">Fully Local</div>
+        <p class="feature-desc">Ollama runs Qwen3 and Qwen2.5-VL entirely on your hardware. No API keys. No subscription. No network egress. Ever.</p>
+      </div>
+
+      <div class="feature-tile fade-in" style="transition-delay:0.10s;">
+        <div class="feature-icon">
+          <!-- Shield / circuit breaker -->
+          <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div class="feature-title">Circuit Breaker Resilience</div>
+        <p class="feature-desc">Automatic retry logic with exponential back-off. Failed steps open the circuit, fallback strategies kick in, and TITAN keeps going.</p>
+      </div>
+
+      <div class="feature-tile fade-in" style="transition-delay:0.15s;">
+        <div class="feature-icon">
+          <!-- Eye / vision icon -->
+          <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </div>
+        <div class="feature-title">Vision Validation</div>
+        <p class="feature-desc">Qwen2.5-VL captures screenshots after each action and verifies the UI reached the expected state before proceeding.</p>
+      </div>
+
+      <div class="feature-tile fade-in" style="transition-delay:0.20s;">
+        <div class="feature-icon">
+          <!-- Database / memory -->
+          <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        </div>
+        <div class="feature-title">Action Memory</div>
+        <p class="feature-desc">SQLite stores every successful action sequence. Repeated tasks run from cache at sub-100ms latency &mdash; no re-planning needed.</p>
+      </div>
+
+      <div class="feature-tile fade-in" style="transition-delay:0.25s;">
+        <div class="feature-icon">
+          <!-- Code / fallback -->
+          <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        </div>
+        <div class="feature-title">AppleScript + AX Fallback</div>
+        <p class="feature-desc">Primary control via the Accessibility API. When AX elements aren't exposed, AppleScript provides a reliable secondary automation layer.</p>
+      </div>
+
+      <div class="feature-tile fade-in" style="transition-delay:0.30s;">
+        <div class="feature-icon">
+          <!-- Window / UI -->
+          <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        </div>
+        <div class="feature-title">PyQt6 Native UI</div>
+        <p class="feature-desc">A minimal spotlight-style overlay provides a frictionless command interface. Invoke with a hotkey, type a goal, press Enter.</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+
+<!-- ================================================================
+     PRIVACY
+================================================================ -->
+<section id="privacy">
+  <div class="container">
+    <div class="privacy-card fade-in">
+      <div class="section-label" style="margin-bottom:16px;">// privacy</div>
+      <h2 class="privacy-headline">Nothing leaves <span>your Mac.</span></h2>
+      <p class="privacy-sub">TITAN is private by construction, not by policy.</p>
+      <ul class="privacy-list">
+        <li>Local SQLite memory &mdash; never synced</li>
+        <li>Ollama runs fully offline</li>
+        <li>Zero telemetry collected</li>
+        <li>No subscriptions or accounts</li>
+        <li>Open source &mdash; MIT license</li>
+        <li>Sandboxed per-task execution</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+
+<!-- ================================================================
+     INSTALL
+================================================================ -->
+<section id="install">
+  <div class="container">
+    <div class="fade-in">
+      <div class="section-label">// install</div>
+      <h2 class="section-title">Up and running in minutes.</h2>
+      <p class="section-sub">Four commands. That's it. TITAN is self-contained &mdash; no Python environment wrangling if you use the setup script.</p>
+    </div>
+
+    <div class="install-grid">
+
+      <div class="install-block fade-in" style="transition-delay:0.05s;" data-code-id="block-1">
+        <div class="install-block-header">
+          <span class="install-block-label">Step 1 &mdash; Install Ollama</span>
+          <button class="copy-btn" onclick="copyBlock('block-1', this)">Copy</button>
+        </div>
+        <pre class="install-code" id="block-1-code"><code><span class="c"># Install Ollama via Homebrew</span>
+<span class="kw">brew</span> install ollama <span class="op">&&</span> ollama serve</code></pre>
+      </div>
+
+      <div class="install-block fade-in" style="transition-delay:0.10s;" data-code-id="block-2">
+        <div class="install-block-header">
+          <span class="install-block-label">Step 2 &mdash; Pull models</span>
+          <button class="copy-btn" onclick="copyBlock('block-2', this)">Copy</button>
+        </div>
+        <pre class="install-code" id="block-2-code"><code><span class="c"># Pull Qwen3 (reasoning) and Qwen2.5-VL (vision)</span>
+<span class="kw">ollama</span> pull qwen3 <span class="op">&&</span> ollama pull qwen2.5-vl</code></pre>
+      </div>
+
+      <div class="install-block fade-in" style="transition-delay:0.15s;" data-code-id="block-3">
+        <div class="install-block-header">
+          <span class="install-block-label">Step 3 &mdash; Clone &amp; install TITAN</span>
+          <button class="copy-btn" onclick="copyBlock('block-3', this)">Copy</button>
+        </div>
+        <pre class="install-code" id="block-3-code"><code><span class="kw">git</span> clone https://github.com/yourusername/titan
+<span class="kw">cd</span> titan <span class="op">&&</span> ./setup.sh</code></pre>
+      </div>
+
+      <div class="install-block fade-in" style="transition-delay:0.20s;" data-code-id="block-4">
+        <div class="install-block-header">
+          <span class="install-block-label">Step 4 &mdash; Launch</span>
+          <button class="copy-btn" onclick="copyBlock('block-4', this)">Copy</button>
+        </div>
+        <pre class="install-code" id="block-4-code"><code><span class="kw">python3</span> <span class="fl">-m</span> titan</code></pre>
+      </div>
+
+      <div class="install-block fade-in" style="transition-delay:0.25s;" data-code-id="block-oneshot">
+        <div class="install-block-header">
+          <span class="install-block-label">Or &mdash; one-liner install</span>
+          <button class="copy-btn" onclick="copyBlock('block-oneshot', this)">Copy</button>
+        </div>
+        <pre class="install-code" id="block-oneshot-code"><code><span class="kw">curl</span> <span class="fl">-sSL</span> https://gettitan.dev/install <span class="op">|</span> <span class="kw">bash</span></code></pre>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+
+<!-- ================================================================
+     FOOTER
+================================================================ -->
+<footer>
+  <div class="container footer-inner">
+    <div class="footer-logo"><span>[</span>TITAN<span>]</span></div>
+    <p class="footer-copy">
+      TITAN v1.0 &mdash; MIT License<br>
+      Built with Ollama, PyObjC, PyQt6
+    </p>
+    <ul class="footer-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#install">Install</a></li>
+      <li><a href="https://github.com/yourusername/titan">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+
+<!-- ================================================================
+     JAVASCRIPT
+================================================================ -->
+<script>
+(function () {
+  "use strict";
+
+  /* ------------------------------------------------------------------
+     THEME TOGGLE
+  ------------------------------------------------------------------ */
+  var html = document.documentElement;
+  var toggleBtn = document.getElementById("theme-toggle");
+  var themeIcon = document.getElementById("theme-icon");
+  var themeLabel = document.getElementById("theme-label");
+
+  function applyTheme(theme) {
+    html.setAttribute("data-theme", theme);
+    if (theme === "light") {
+      themeIcon.textContent = "☀";   // sun
+      themeLabel.textContent = "Dark";
+    } else {
+      themeIcon.textContent = "☽";   // crescent
+      themeLabel.textContent = "Light";
+    }
+  }
+
+  (function initTheme() {
+    var saved = localStorage.getItem("titan-theme");
+    var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var initial = saved || (prefersDark ? "dark" : "light");
+    applyTheme(initial);
+  })();
+
+  toggleBtn.addEventListener("click", function () {
+    var current = html.getAttribute("data-theme");
+    var next = current === "dark" ? "light" : "dark";
+    applyTheme(next);
+    localStorage.setItem("titan-theme", next);
+  });
+
+
+  /* ------------------------------------------------------------------
+     MOBILE NAV TOGGLE
+  ------------------------------------------------------------------ */
+  var mobileBtn = document.getElementById("nav-mobile-btn");
+  var navLinks = document.getElementById("nav-links");
+
+  mobileBtn.addEventListener("click", function () {
+    navLinks.classList.toggle("open");
+  });
+
+  navLinks.querySelectorAll("a").forEach(function (link) {
+    link.addEventListener("click", function () {
+      navLinks.classList.remove("open");
+    });
+  });
+
+
+  /* ------------------------------------------------------------------
+     SMOOTH SCROLL (belt-and-suspenders for older browsers)
+  ------------------------------------------------------------------ */
+  document.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
+    anchor.addEventListener("click", function (e) {
+      var target = document.querySelector(this.getAttribute("href"));
+      if (target) {
+        e.preventDefault();
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
       }
+    });
+  });
 
-      function syncMuteButton() {
-        muteButton.textContent = muted ? "🔇" : "🔊";
-        muteButton.setAttribute("aria-label", muted ? "Unmute" : "Mute");
-        muteButton.setAttribute("aria-pressed", String(muted));
-        localStorage.setItem("wtc:muted", muted ? "1" : "0");
+
+  /* ------------------------------------------------------------------
+     SCROLL PROGRESS BAR
+  ------------------------------------------------------------------ */
+  var scrollBar = document.getElementById("scroll-bar");
+  window.addEventListener("scroll", function () {
+    var scrollTop = window.scrollY || document.documentElement.scrollTop;
+    var docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    var pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+    scrollBar.style.width = pct.toFixed(1) + "%";
+  }, { passive: true });
+
+
+  /* ------------------------------------------------------------------
+     INTERSECTION OBSERVER — fade in sections
+  ------------------------------------------------------------------ */
+  var fadeEls = document.querySelectorAll(".fade-in");
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("visible");
+        observer.unobserve(entry.target);
       }
+    });
+  }, { threshold: 0.1, rootMargin: "0px 0px -40px 0px" });
 
-      function updateCounter() {
-        const noun = count === 1 ? "train" : "trains";
-        counter.textContent = `${count} ${noun} dispatched`;
-        document.title =
-          count === 0 ? "welcome to conductor" : `welcome to conductor (${count})`;
+  fadeEls.forEach(function (el) { observer.observe(el); });
+
+  // Immediately reveal hero items on load
+  document.querySelectorAll("#hero .fade-in").forEach(function (el) {
+    setTimeout(function () { el.classList.add("visible"); }, 100);
+  });
+
+
+  /* ------------------------------------------------------------------
+     COPY BUTTONS
+  ------------------------------------------------------------------ */
+  window.copyBlock = function (id, btn) {
+    var pre = document.getElementById(id + "-code");
+    if (!pre) return;
+    var text = pre.innerText || pre.textContent;
+    navigator.clipboard.writeText(text).then(function () {
+      btn.textContent = "Copied!";
+      btn.classList.add("copied");
+      setTimeout(function () {
+        btn.textContent = "Copy";
+        btn.classList.remove("copied");
+      }, 2000);
+    }).catch(function () {
+      // Fallback for older browsers
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      btn.textContent = "Copied!";
+      btn.classList.add("copied");
+      setTimeout(function () {
+        btn.textContent = "Copy";
+        btn.classList.remove("copied");
+      }, 2000);
+    });
+  };
+
+
+  /* ------------------------------------------------------------------
+     TERMINAL ANIMATION
+  ------------------------------------------------------------------ */
+  var termBody = document.getElementById("terminal-body");
+
+  // The sequence to animate:
+  // 1. Prompt appears, then user command types out
+  // 2. Planning log lines appear one by one
+  // 3. Pause, then loop
+
+  var SEQUENCE = [
+    // Phase 1: user input
+    { type: "prompt", delay: 400 },
+    { type: "type", text: "Search Reddit for best noise-cancelling headphones", speed: 42 },
+    { type: "newline", delay: 300 },
+    // Phase 2: TITAN output lines
+    { type: "output", cls: "term-label",    text: "TITAN v1.0 — task received",              delay: 180 },
+    { type: "output", cls: "term-info",     text: "  loading Qwen3 context window...",        delay: 240 },
+    { type: "output", cls: "term-step",     text: "  [plan] step 1/5  open Safari",           delay: 290 },
+    { type: "output", cls: "term-step",     text: "  [plan] step 2/5  navigate reddit.com",   delay: 250 },
+    { type: "output", cls: "term-step",     text: "  [plan] step 3/5  search query",          delay: 260 },
+    { type: "output", cls: "term-step",     text: "  [plan] step 4/5  scrape top 5 threads",  delay: 270 },
+    { type: "output", cls: "term-step",     text: "  [plan] step 5/5  summarise results",     delay: 260 },
+    { type: "output", cls: "term-info",     text: "  executing via AX API...",                delay: 320 },
+    { type: "output", cls: "term-step-dim", text: "  [exec] AX: Safari activated",            delay: 220 },
+    { type: "output", cls: "term-step-dim", text: "  [exec] URL set, page loaded",            delay: 300 },
+    { type: "output", cls: "term-step-dim", text: "  [exec] query submitted",                 delay: 260 },
+    { type: "output", cls: "term-info",     text: "  [vision] Qwen2.5-VL validating...",      delay: 380 },
+    { type: "output", cls: "term-step-dim", text: "  [exec] 5 threads scraped",               delay: 280 },
+    { type: "output", cls: "term-step-dim", text: "  [exec] summary written to clipboard",    delay: 260 },
+    { type: "output", cls: "term-ok",       text: "  DONE  task completed in 3.2s  [cached: 0ms next run]", delay: 350 },
+    // final idle cursor
+    { type: "idle", delay: 5500 },
+  ];
+
+  var currentLines = [];   // DOM line elements
+  var animating = false;
+  var loopTimeout = null;
+
+  function clearTerminal() {
+    while (termBody.firstChild) termBody.removeChild(termBody.firstChild);
+    currentLines = [];
+  }
+
+  function appendLine(cls, text) {
+    var span = document.createElement("span");
+    span.className = "term-line " + (cls || "");
+    if (text !== undefined) span.textContent = text;
+    termBody.appendChild(span);
+    return span;
+  }
+
+  function appendCursor() {
+    var cursor = document.getElementById("term-cursor");
+    if (cursor) cursor.parentNode && cursor.parentNode.removeChild(cursor);
+    cursor = document.createElement("span");
+    cursor.id = "term-cursor";
+    termBody.appendChild(cursor);
+    return cursor;
+  }
+
+  function removeCursor() {
+    var cursor = document.getElementById("term-cursor");
+    if (cursor && cursor.parentNode) cursor.parentNode.removeChild(cursor);
+  }
+
+  // Type text character by character into a DOM element
+  function typeText(el, text, speed, done) {
+    var i = 0;
+    var cursor = appendCursor();
+    function step() {
+      if (i < text.length) {
+        el.textContent += text[i++];
+        // move cursor after el
+        if (cursor.parentNode) cursor.parentNode.removeChild(cursor);
+        el.parentNode && el.parentNode.insertBefore(cursor, el.nextSibling) || termBody.appendChild(cursor);
+        loopTimeout = setTimeout(step, speed + Math.random() * 18 - 9);
+      } else {
+        done && done();
       }
+    }
+    step();
+  }
 
-      function playChoo() {
-        if (muted) return;
-        const node = choo.cloneNode(true);
-        node.volume = 0.28;
-        node.play().catch(() => {});
-      }
+  // Run through the sequence array
+  function runSequence(steps, stepIdx, done) {
+    if (stepIdx >= steps.length) { done && done(); return; }
+    var s = steps[stepIdx];
 
-      function removeNode(event) {
-        event.currentTarget.remove();
-      }
+    function next() { runSequence(steps, stepIdx + 1, done); }
 
-      function createSteam(train, delay) {
-        window.setTimeout(() => {
-          const elapsed = performance.now() - train.startedAt;
-          const progress = Math.min(elapsed / train.durationMs, 1);
-          const puff = document.createElement("span");
-          const x =
-            train.direction === "ltr"
-              ? -15 + 130 * progress
-              : 115 - 130 * progress;
+    if (s.type === "prompt") {
+      setTimeout(function () {
+        var line = appendLine("term-line");
+        var prompt = document.createElement("span");
+        prompt.className = "term-prompt";
+        prompt.textContent = "titan % ";
+        line.appendChild(prompt);
+        // user text span to type into
+        var userSpan = document.createElement("span");
+        userSpan.className = "term-user";
+        line.appendChild(userSpan);
+        // store so typing step can find it
+        line._userSpan = userSpan;
+        currentLines.push(line);
+        next();
+      }, s.delay || 0);
 
-          puff.className = "steam";
-          puff.textContent = pick(PUFF_CHARS);
-          puff.style.left = `${x}vw`;
-          puff.style.top = `${10 + train.lane * 16}vh`;
-          puff.addEventListener("animationend", removeNode, { once: true });
-          dispatcher.append(puff);
-        }, delay);
-      }
-
-      function dispatchTrain() {
-        const now = performance.now();
-        if (now - lastDispatch < DISPATCH_THROTTLE_MS) return;
-        lastDispatch = now;
-
-        let lane = Math.floor(Math.random() * LANE_COUNT);
-        if (lane === lastLane) lane = (lane + 1) % LANE_COUNT;
-        lastLane = lane;
-
-        const direction = lastDirection === "ltr" ? "rtl" : "ltr";
-        lastDirection = direction;
-
-        const durationMs =
-          MIN_DURATION_MS + Math.random() * (MAX_DURATION_MS - MIN_DURATION_MS);
-        const train = {
-          id: nextId++,
-          lane,
-          direction,
-          durationMs,
-          startedAt: now,
-        };
-
-        const trainNode = document.createElement("span");
-        trainNode.className = `train ${direction}`;
-        trainNode.textContent = pick(TRAIN_EMOJIS);
-        trainNode.style.top = `${10 + lane * 16}vh`;
-        trainNode.style.animationDuration = `${durationMs}ms`;
-        trainNode.addEventListener("animationend", removeNode, { once: true });
-        dispatcher.append(trainNode);
-
-        count += 1;
-        hero.classList.add("dispatched");
-        updateCounter();
-        playChoo();
-
-        for (let i = 0; i < PUFF_COUNT; i += 1) {
-          createSteam(train, (durationMs / (PUFF_COUNT + 1)) * (i + 1));
-        }
-      }
-
-      dispatcher.addEventListener("click", dispatchTrain);
-      muteButton.addEventListener("click", (event) => {
-        event.stopPropagation();
-        muted = !muted;
-        syncMuteButton();
+    } else if (s.type === "type") {
+      // find last line's userSpan
+      var lastLine = currentLines[currentLines.length - 1];
+      var target = lastLine && lastLine._userSpan ? lastLine._userSpan : lastLine;
+      typeText(target, s.text, s.speed || 48, function () {
+        loopTimeout = setTimeout(next, 80);
       });
 
-      window.addEventListener("keydown", (event) => {
-        if (event.code === "Space" || event.code === "Enter") {
-          event.preventDefault();
-          dispatchTrain();
-        } else if (event.key === "m" || event.key === "M") {
-          muted = !muted;
-          syncMuteButton();
-        }
-      });
+    } else if (s.type === "newline") {
+      removeCursor();
+      loopTimeout = setTimeout(next, s.delay || 200);
 
-      syncMuteButton();
-      updateCounter();
-    </script>
-  </body>
+    } else if (s.type === "output") {
+      loopTimeout = setTimeout(function () {
+        appendLine(s.cls || "term-out", s.text);
+        next();
+      }, s.delay || 200);
+
+    } else if (s.type === "idle") {
+      appendCursor();
+      loopTimeout = setTimeout(function () {
+        done && done();
+      }, s.delay || 5000);
+    }
+  }
+
+  function startAnimation() {
+    if (animating) return;
+    animating = true;
+    clearTerminal();
+
+    runSequence(SEQUENCE, 0, function () {
+      // after idle, wait briefly then restart
+      animating = false;
+      loopTimeout = setTimeout(startAnimation, 1200);
+    });
+  }
+
+  // Kick off after a short page-load delay
+  setTimeout(startAnimation, 800);
+
+})();
+</script>
+
+</body>
 </html>

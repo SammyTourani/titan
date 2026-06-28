@@ -1,0 +1,28 @@
+ollama:
+  endpoint: "http://localhost:11434"
+  text_model: "qwen3"
+  vision_model: "qwen2.5-vl"
+  temperature: 0.3
+  timeout_seconds: 30
+
+resilience:
+  max_retries: 3
+  backoff_base: 1.0
+  circuit_breaker_failure_threshold: 3
+  circuit_breaker_recovery_timeout: 10
+
+caching:
+  max_size: 100
+  ttl_seconds: 3600
+  enabled: true
+
+memory:
+  db_path: "~/.titan/memory.db"
+  max_recent_actions: 100
+
+app:
+  name: "TITAN"
+  version: "1.0.0"
+  log_level: "INFO"
+  log_file: "~/.titan/titan.log"
+  max_screenshot_width: 1920

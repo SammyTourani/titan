@@ -1,0 +1,18 @@
+# Core
+requests>=2.31.0
+Pillow>=10.1.0
+mss>=9.0.1
+pydantic>=2.5.0
+
+# macOS UI
+PyQt6>=6.6.1
+PyQt6-sip>=13.6.0
+
+# macOS Accessibility & System
+pyobjc-core>=11.0
+pyobjc-framework-ApplicationServices>=11.0
+pyobjc-framework-Quartz>=11.0
+pyobjc-framework-Cocoa>=11.0
+
+# Optional: global hotkey support
+keyboard>=0.13.5
