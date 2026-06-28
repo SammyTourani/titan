@@ -51,26 +51,34 @@ class TestParseIntentMocked:
 
         assert result["success"] is False
 
-    def test_cache_hit_skips_ollama(self):
-        from titan.orchestrator import action_cache, parse_intent
+    def test_execute_plan_cache_hit_skips_execution(self):
+        """Cached plan result is returned without re-executing steps."""
+        import json
+        from titan.orchestrator import action_cache, execute_plan
+
         plan = {
             "goal": "cached goal",
-            "steps": [{"id": "s1", "type": "web", "action": "do thing", "parameters": {}}]
+            "steps": [{"id": "s1", "type": "web", "action": "open safari", "parameters": {}}]
         }
-        # Warm the cache manually
-        action_cache.put("intent_cached goal", {"goal": "cached goal", "steps": plan["steps"], "success": True})
+        cached_result = {
+            "success": True,
+            "steps_completed": 1,
+            "total_steps": 1,
+            "result": "Completed 1/1 steps",
+            "errors": [],
+            "cache_hits": 0,
+            "duration_ms": 50,
+        }
 
-        call_count = []
-        original_post = __import__("requests").post
+        # Pre-warm the plan cache with the key format execute_plan uses
+        plan_cache_key = json.dumps(
+            {"goal": plan["goal"], "steps": plan["steps"]}, sort_keys=True
+        )
+        action_cache.put(plan_cache_key, cached_result)
 
-        def counting_post(*args, **kwargs):
-            call_count.append(1)
-            return original_post(*args, **kwargs)
+        # Even with no Ollama or web controller, should return from cache
+        with patch("requests.post", side_effect=Exception("should not reach Ollama")):
+            result = execute_plan(plan)
 
-        # Even if Ollama would fail, cached result should come back
-        with patch("requests.post", side_effect=Exception("should not call")):
-            result = parse_intent("cached goal")
-
-        # If cache hit, should not have raised
-        # (Cache hit bypasses Ollama call)
-        assert result is not None
+        assert result["success"] is True
+        assert result["cache_hits"] >= 1
