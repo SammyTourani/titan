@@ -17,7 +17,7 @@ TITAN is a fully local macOS agent that automates routine computer tasks by read
 ## Quick Install
 
 ```bash
-git clone https://github.com/yourusername/titan
+git clone https://github.com/SammyTourani/titan
 cd titan
 ./setup.sh
 ```
